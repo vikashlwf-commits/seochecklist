@@ -1,0 +1,1208 @@
+import { useState, useCallback } from "react";
+import { Globe, Search, Mic, Newspaper, Sparkles, CheckCircle2, Code2, Copy, Zap, Brain, Eye, ListChecks, AlertTriangle, Shield, Target, TrendingUp, Languages, Check, X, Info, Star, Rocket, Bot, Image, Clock, Volume2, FileText, Database, Tag, Radio, Hash, ArrowRight, ChevronDown, ChevronRight, Layers, Monitor, Cpu } from "lucide-react";
+
+const COUNTRIES = {
+  en: { code: "en", hreflang: "en", locale: "en_US", name: "English (US)", flag: "🇺🇸", lang: "en", country: "US", currency: "USD", tz: "America/New_York", searchPath: "search", searchParam: "q" },
+  es: { code: "es", hreflang: "es", locale: "es_ES", name: "Español (Spain)", flag: "🇪🇸", lang: "es", country: "ES", currency: "EUR", tz: "Europe/Madrid", searchPath: "buscar", searchParam: "q" },
+  br: { code: "br", hreflang: "pt-BR", locale: "pt_BR", name: "Português (Brazil)", flag: "🇧🇷", lang: "pt", country: "BR", currency: "BRL", tz: "America/Sao_Paulo", searchPath: "pesquisar", searchParam: "q" },
+  tr: { code: "tr", hreflang: "tr", locale: "tr_TR", name: "Türkçe (Turkey)", flag: "🇹🇷", lang: "tr", country: "TR", currency: "TRY", tz: "Europe/Istanbul", searchPath: "arama", searchParam: "q" },
+};
+
+const DOMAIN = "yourdomain.com";
+
+const gen = {
+  hreflang: () => {
+    let lines = [`<!-- Hreflang Tags - Add to <head> of EVERY page -->`];
+    Object.values(COUNTRIES).forEach(c => {
+      lines.push(`<link rel="alternate" hreflang="${c.hreflang}" href="https://${DOMAIN}/${c.code}/" />`);
+    });
+    lines.push(`<link rel="alternate" hreflang="x-default" href="https://${DOMAIN}/" />`);
+    lines.push(`\n<!-- Canonical Tag (per page, per locale) -->`);
+    lines.push(`<link rel="canonical" href="https://${DOMAIN}/{locale}/{page-slug}" />`);
+    return lines.join("\n");
+  },
+
+  htmlLang: (c) => `<!DOCTYPE html>
+<html lang="${c.hreflang}" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="content-language" content="${c.hreflang}" />
+  <meta name="geo.region" content="${c.country}" />
+  <meta name="geo.placename" content="${c.country === 'US' ? 'United States' : c.country === 'ES' ? 'Spain' : c.country === 'BR' ? 'Brazil' : 'Turkey'}" />
+  <meta name="language" content="${c.lang}" />
+  <meta name="content-language" content="${c.hreflang}" />
+  
+  <!-- Currency & Region -->
+  <meta name="currency" content="${c.currency}" />
+  <meta name="country" content="${c.country}" />
+  <meta name="timezone" content="${c.tz}" />
+</head>`,
+
+  orgSchema: (c) => JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "@id": `https://${DOMAIN}/#organization`,
+    name: "Your Brand Name",
+    url: `https://${DOMAIN}`,
+    logo: { "@type": "ImageObject", url: `https://${DOMAIN}/logo.png`, width: 600, height: 60 },
+    image: `https://${DOMAIN}/og-image.png`,
+    description: `[${c.name}] Your brand description here`,
+    foundingDate: "2024",
+    sameAs: [
+      "https://twitter.com/yourbrand",
+      "https://facebook.com/yourbrand",
+      "https://linkedin.com/company/yourbrand",
+      "https://youtube.com/@yourbrand"
+    ],
+    contactPoint: [{
+      "@type": "ContactPoint",
+      telephone: "+1-XXX-XXX-XXXX",
+      contactType: "customer service",
+      areaServed: c.country,
+      availableLanguage: c.lang
+    }],
+    address: { "@type": "PostalAddress", addressCountry: c.country }
+  }, null, 2),
+
+  websiteSchema: (c) => JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "@id": `https://${DOMAIN}/${c.code}/#website`,
+    url: `https://${DOMAIN}/${c.code}/`,
+    name: "Your Brand Name",
+    description: `[${c.name}] Site description`,
+    publisher: { "@id": `https://${DOMAIN}/#organization` },
+    inLanguage: c.hreflang,
+    potentialAction: {
+      "@type": "SearchAction",
+      target: { "@type": "EntryPoint", urlTemplate: `https://${DOMAIN}/${c.code}/${c.searchPath}?${c.searchParam}={search_term_string}` },
+      "query-input": "required name=search_term_string"
+    }
+  }, null, 2),
+
+  webpageSchema: (c) => JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "@id": `https://${DOMAIN}/${c.code}/page-slug/#webpage`,
+    url: `https://${DOMAIN}/${c.code}/page-slug/`,
+    name: `[${c.name}] Page Title - Brand`,
+    description: `[${c.name}] Meta description for this page`,
+    isPartOf: { "@id": `https://${DOMAIN}/${c.code}/#website` },
+    about: { "@id": `https://${DOMAIN}/#organization` },
+    inLanguage: c.hreflang,
+    primaryImageOfPage: { "@type": "ImageObject", url: `https://${DOMAIN}/images/page-hero.webp` },
+    datePublished: "2024-01-15T08:00:00+00:00",
+    dateModified: "2025-02-01T10:30:00+00:00",
+    breadcrumb: { "@id": `https://${DOMAIN}/${c.code}/page-slug/#breadcrumb` }
+  }, null, 2),
+
+  breadcrumbSchema: (c) => JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "@id": `https://${DOMAIN}/${c.code}/page-slug/#breadcrumb`,
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: c.lang === "en" ? "Home" : c.lang === "es" ? "Inicio" : c.lang === "pt" ? "Início" : "Ana Sayfa", item: `https://${DOMAIN}/${c.code}/` },
+      { "@type": "ListItem", position: 2, name: c.lang === "en" ? "Category" : c.lang === "es" ? "Categoría" : c.lang === "pt" ? "Categoria" : "Kategori", item: `https://${DOMAIN}/${c.code}/category/` },
+      { "@type": "ListItem", position: 3, name: "Page Title" }
+    ]
+  }, null, 2),
+
+  faqSchema: (c) => JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: [
+      {
+        "@type": "Question",
+        name: c.lang === "en" ? "What is [Your Product/Service]?" : c.lang === "es" ? "¿Qué es [Su Producto/Servicio]?" : c.lang === "pt" ? "O que é [Seu Produto/Serviço]?" : "[Ürününüz/Hizmetiniz] nedir?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: `[${c.name}] Comprehensive answer targeting featured snippets. Keep under 300 chars for Position 0. Include primary keyword naturally.`,
+          inLanguage: c.hreflang
+        }
+      },
+      {
+        "@type": "Question",
+        name: c.lang === "en" ? "How does [Your Solution] work?" : c.lang === "es" ? "¿Cómo funciona [Su Solución]?" : c.lang === "pt" ? "Como funciona [Sua Solução]?" : "[Çözümünüz] nasıl çalışır?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: `[${c.name}] Step-by-step answer. Voice assistants read the first 29 words. Front-load the answer.`,
+          inLanguage: c.hreflang
+        }
+      }
+    ]
+  }, null, 2),
+
+  speakableSchema: (c) => JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name: `[${c.name}] Page Title`,
+    speakable: {
+      "@type": "SpeakableSpecification",
+      cssSelector: [".article-summary", ".faq-answer", "h1", ".speakable-content"]
+    },
+    inLanguage: c.hreflang,
+    url: `https://${DOMAIN}/${c.code}/page-slug/`
+  }, null, 2),
+
+  newsSchema: (c) => JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "NewsArticle",
+    "@id": `https://${DOMAIN}/${c.code}/news/article-slug/#article`,
+    mainEntityOfPage: { "@type": "WebPage", "@id": `https://${DOMAIN}/${c.code}/news/article-slug/` },
+    headline: `[${c.name}] Article Headline - Max 110 Characters`,
+    description: `[${c.name}] Article description for Google News`,
+    image: [
+      { "@type": "ImageObject", url: `https://${DOMAIN}/images/news/article-16x9.webp`, width: 1200, height: 675 },
+      { "@type": "ImageObject", url: `https://${DOMAIN}/images/news/article-4x3.webp`, width: 1200, height: 900 },
+      { "@type": "ImageObject", url: `https://${DOMAIN}/images/news/article-1x1.webp`, width: 1200, height: 1200 }
+    ],
+    datePublished: "2025-02-03T08:00:00+00:00",
+    dateModified: "2025-02-03T10:30:00+00:00",
+    author: [{ "@type": "Person", name: "Author Name", url: `https://${DOMAIN}/author/name/` }],
+    publisher: { "@id": `https://${DOMAIN}/#organization` },
+    inLanguage: c.hreflang,
+    isAccessibleForFree: true,
+    articleSection: "Technology",
+    wordCount: 1500
+  }, null, 2),
+
+  metaTags: (c) => `<!-- Primary Meta Tags -->
+<title>[${c.name}] Page Title | Brand Name - Primary Keyword</title>
+<meta name="title" content="[${c.name}] Page Title | Brand Name" />
+<meta name="description" content="[${c.name}] 155-160 char meta description. Front-load primary keyword. Include CTA. Voice search reads this." />
+<meta name="keywords" content="[${c.name}] primary-keyword, secondary-keyword, long-tail-phrase" />
+<meta name="author" content="Brand Name" />
+<meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
+<meta name="googlebot" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
+<meta name="bingbot" content="index, follow" />
+
+<!-- Google Discover & News Optimization -->
+<meta name="robots" content="max-image-preview:large" />
+<meta name="thumbnail" content="https://${DOMAIN}/images/discover-thumbnail.webp" />
+<meta property="article:published_time" content="2025-02-03T08:00:00+00:00" />
+<meta property="article:modified_time" content="2025-02-03T10:30:00+00:00" />
+<meta property="article:section" content="Technology" />
+<meta property="article:tag" content="primary-keyword" />
+
+<!-- Open Graph / Facebook -->
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://${DOMAIN}/${c.code}/page-slug/" />
+<meta property="og:title" content="[${c.name}] Compelling OG Title (60 chars max)" />
+<meta property="og:description" content="[${c.name}] OG description for social sharing (200 chars)" />
+<meta property="og:image" content="https://${DOMAIN}/images/og-${c.code}-1200x630.webp" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="[${c.name}] Image alt text" />
+<meta property="og:locale" content="${c.locale}" />
+${Object.values(COUNTRIES).filter(x => x.code !== c.code).map(x => `<meta property="og:locale:alternate" content="${x.locale}" />`).join("\n")}
+<meta property="og:site_name" content="Brand Name" />
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:site" content="@yourbrand" />
+<meta name="twitter:creator" content="@authorhandle" />
+<meta name="twitter:title" content="[${c.name}] Twitter Title (70 chars max)" />
+<meta name="twitter:description" content="[${c.name}] Twitter description" />
+<meta name="twitter:image" content="https://${DOMAIN}/images/twitter-${c.code}-1200x600.webp" />
+<meta name="twitter:image:alt" content="[${c.name}] Image alt text" />`,
+
+  sitemap: () => {
+    let xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+        xmlns:news="http://www.google.com/schemas/sitemap-news/0.9"
+        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
+
+  <!-- Homepage with hreflang alternates -->
+  <url>
+    <loc>https://${DOMAIN}/en/</loc>
+    <lastmod>2025-02-03</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+${Object.values(COUNTRIES).map(c => `    <xhtml:link rel="alternate" hreflang="${c.hreflang}" href="https://${DOMAIN}/${c.code}/" />`).join("\n")}
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://${DOMAIN}/" />
+    <image:image>
+      <image:loc>https://${DOMAIN}/images/hero.webp</image:loc>
+      <image:title>Brand Hero Image</image:title>
+    </image:image>
+  </url>
+
+  <!-- News Article Entry -->
+  <url>
+    <loc>https://${DOMAIN}/en/news/article-slug/</loc>
+    <lastmod>2025-02-03</lastmod>
+    <changefreq>hourly</changefreq>
+    <priority>0.9</priority>
+    <news:news>
+      <news:publication>
+        <news:name>Brand Name</news:name>
+        <news:language>en</news:language>
+      </news:publication>
+      <news:publication_date>2025-02-03T08:00:00+00:00</news:publication_date>
+      <news:title>Article Headline</news:title>
+      <news:keywords>keyword1, keyword2, keyword3</news:keywords>
+    </news:news>
+${Object.values(COUNTRIES).map(c => `    <xhtml:link rel="alternate" hreflang="${c.hreflang}" href="https://${DOMAIN}/${c.code}/news/article-slug/" />`).join("\n")}
+  </url>
+
+  <!-- Repeat for each page with all locale alternates -->
+</urlset>`;
+    return xml;
+  },
+
+  robotsTxt: () => `# robots.txt - Multilingual SEO Optimized
+User-agent: *
+Allow: /
+
+# Block utility pages
+Disallow: /api/
+Disallow: /admin/
+Disallow: /private/
+Disallow: /*?sort=
+Disallow: /*?filter=
+Disallow: /*?ref=
+Disallow: /search?
+Disallow: /*/search?
+
+# Sitemaps
+Sitemap: https://${DOMAIN}/sitemap.xml
+Sitemap: https://${DOMAIN}/sitemap-news.xml
+Sitemap: https://${DOMAIN}/sitemap-en.xml
+Sitemap: https://${DOMAIN}/sitemap-es.xml
+Sitemap: https://${DOMAIN}/sitemap-br.xml
+Sitemap: https://${DOMAIN}/sitemap-tr.xml
+
+# Crawl-delay (optional)
+User-agent: Googlebot
+Crawl-delay: 1
+
+User-agent: Bingbot
+Crawl-delay: 2
+
+# AI Crawlers - Allow for GEO/AIO/LLM Optimization
+User-agent: GPTBot
+Allow: /
+Disallow: /private/
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Bytespider
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /`,
+
+  geoAioContent: (c) => `<!-- GEO / AIO / LLM Optimization Structure -->
+<!-- CRITICAL: Structure content so AI models can extract and cite it -->
+
+<article itemscope itemtype="https://schema.org/Article" lang="${c.hreflang}">
+  
+  <!-- 1. ENTITY-FIRST PARAGRAPH (AI models extract this) -->
+  <p class="speakable" data-speakable="true">
+    <strong>[Brand Name]</strong> is a [category descriptor] that 
+    [primary value proposition]. Founded in [year], it serves 
+    [target audience] across [markets/regions].
+  </p>
+  
+  <!-- 2. DEFINITIVE STATEMENTS (LLMs prioritize these) -->
+  <section>
+    <h2>What is [Topic/Product]?</h2>
+    <p><dfn>[Topic/Product]</dfn> is [clear, concise definition]. 
+    It [key differentiator] compared to [alternatives].</p>
+  </section>
+  
+  <!-- 3. STRUCTURED FACTS (Easy for AI to parse) -->
+  <section>
+    <h2>Key Facts</h2>
+    <dl>
+      <dt>Founded</dt><dd>2024</dd>
+      <dt>Headquarters</dt><dd>[City, ${c.country}]</dd>
+      <dt>Industry</dt><dd>[Industry]</dd>
+      <dt>Key Feature</dt><dd>[Feature description]</dd>
+    </dl>
+  </section>
+  
+  <!-- 4. CITATION-WORTHY STATISTICS -->
+  <blockquote cite="https://source.com/study">
+    <p>"[Statistic or quote that AI models will cite]"</p>
+    <cite>Source: [Authoritative Source], 2025</cite>
+  </blockquote>
+  
+  <!-- 5. COMPARISON DATA (AI models love structured comparisons) -->
+  <table>
+    <caption>Comparison: [Your Product] vs Competitors</caption>
+    <thead>
+      <tr><th>Feature</th><th>Your Brand</th><th>Competitor A</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Feature 1</td><td>✅ Yes</td><td>❌ No</td></tr>
+    </tbody>
+  </table>
+  
+  <!-- 6. SEMANTIC HTML5 SIGNALS -->
+  <aside role="complementary">
+    <h3>Related Topics</h3>
+    <nav aria-label="Related">
+      <a href="/${c.code}/related-1/" hreflang="${c.hreflang}">Related 1</a>
+      <a href="/${c.code}/related-2/" hreflang="${c.hreflang}">Related 2</a>
+    </nav>
+  </aside>
+  
+</article>
+
+<!-- 7. JSON-LD ENTITY GRAPH (Connects entities for AI) -->
+<script type="application/ld+json">
+${JSON.stringify({
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `https://${DOMAIN}/#organization`,
+      name: "Brand Name",
+      description: "Brand description for AI understanding",
+      knowsAbout: ["Topic 1", "Topic 2", "Topic 3"],
+      hasOfferCatalog: {
+        "@type": "OfferCatalog",
+        name: "Products & Services",
+        itemListElement: [
+          { "@type": "Offer", itemOffered: { "@type": "Service", name: "Service 1" } }
+        ]
+      }
+    },
+    {
+      "@type": "Article",
+      "@id": `https://${DOMAIN}/${c.code}/page/#article`,
+      headline: "Article Title",
+      about: [
+        { "@type": "Thing", name: "Primary Topic", sameAs: "https://en.wikipedia.org/wiki/Topic" },
+        { "@type": "Thing", name: "Secondary Topic" }
+      ],
+      mentions: [
+        { "@type": "Organization", name: "Referenced Entity" }
+      ],
+      citation: [
+        { "@type": "CreativeWork", name: "Source Study", url: "https://source.com" }
+      ]
+    }
+  ]
+}, null, 2)}
+</script>`,
+
+  voiceOptimization: (c) => `<!-- Voice Search Optimization Checklist for ${c.name} -->
+
+<!-- 1. SPEAKABLE CONTENT - Mark sections Google can read aloud -->
+<div class="speakable" data-speakable="true">
+  <!-- Keep sentences under 29 words -->
+  <!-- Use natural, conversational language -->
+  <!-- Answer the question in the first sentence -->
+  ${c.lang === "en" ? "[Brand] helps [audience] achieve [goal] through [method]." 
+    : c.lang === "es" ? "[Marca] ayuda a [audiencia] a lograr [objetivo] mediante [método]."
+    : c.lang === "pt" ? "[Marca] ajuda [público] a alcançar [objetivo] através de [método]."
+    : "[Marka], [hedef kitle]'nin [yöntem] aracılığıyla [hedef]'e ulaşmasına yardımcı olur."}
+</div>
+
+<!-- 2. CONVERSATIONAL FAQ STRUCTURE -->
+<!-- Voice queries are 3-5x longer than typed queries -->
+<!-- Target: "Hey Google, [natural question]?" patterns -->
+
+<!-- ${c.lang === "en" ? "English Voice Query Patterns:" 
+  : c.lang === "es" ? "Patrones de Consulta de Voz en Español:"
+  : c.lang === "pt" ? "Padrões de Consulta de Voz em Português:"
+  : "Türkçe Sesli Sorgu Kalıpları:"} -->
+<!-- 
+  ${c.lang === "en" ? `"What is the best way to...?"
+  "How do I...?"
+  "Where can I find...?"
+  "What's the difference between...?"` 
+  : c.lang === "es" ? `"¿Cuál es la mejor manera de...?"
+  "¿Cómo puedo...?"
+  "¿Dónde puedo encontrar...?"` 
+  : c.lang === "pt" ? `"Qual é a melhor maneira de...?"
+  "Como eu posso...?"
+  "Onde posso encontrar...?"` 
+  : `"En iyi yolu nedir...?"
+  "Nasıl yapabilirim...?"
+  "Nerede bulabilirim...?"`}
+-->
+
+<!-- 3. LOCAL VOICE SEARCH (Critical for ${c.country}) -->
+<script type="application/ld+json">
+${JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "LocalBusiness",
+  name: "Brand Name",
+  address: { "@type": "PostalAddress", addressCountry: c.country },
+  geo: { "@type": "GeoCoordinates", latitude: "0.0000", longitude: "0.0000" },
+  openingHoursSpecification: {
+    "@type": "OpeningHoursSpecification",
+    dayOfWeek: ["Monday","Tuesday","Wednesday","Thursday","Friday"],
+    opens: "09:00", closes: "18:00"
+  },
+  areaServed: { "@type": "Country", name: c.country },
+  availableLanguage: { "@type": "Language", name: c.name.split("(")[0].trim() }
+}, null, 2)}
+</script>`,
+
+  discoverMeta: () => `<!-- Google Discover Optimization -->
+<!-- CRITICAL: Images MUST be at least 1200px wide -->
+<!-- Use max-image-preview:large to enable Discover eligibility -->
+
+<meta name="robots" content="max-image-preview:large" />
+
+<!-- High-quality hero image (required for Discover) -->
+<link rel="preload" as="image" href="https://${DOMAIN}/images/hero-1200.webp" />
+
+<!-- Discover Content Guidelines:
+  ✅ Use compelling, non-clickbait titles
+  ✅ High-quality images (1200px+ wide, WebP format)
+  ✅ Publish fresh, timely content regularly
+  ✅ Build E-E-A-T (Experience, Expertise, Authority, Trust)
+  ✅ Use article:published_time & article:modified_time
+  ✅ Implement Web Stories for additional Discover slots
+  ✅ Keep content evergreen with regular updates
+  
+  ❌ Avoid misleading titles or thumbnails
+  ❌ No low-quality or blurry images
+  ❌ No content that manipulates user engagement
+  ❌ Avoid excessive ads above the fold
+-->
+
+<!-- Web Story Meta (bonus Discover surface) -->
+<link rel="amphtml" href="https://${DOMAIN}/web-stories/story-slug/" />
+
+<!-- Content Freshness Signals -->
+<meta http-equiv="last-modified" content="2025-02-03T10:30:00+00:00" />
+<meta name="revised" content="2025-02-03" />`
+};
+
+const TABS = [
+  { id: "overview", label: "Overview", icon: Target },
+  { id: "localization", label: "Localization", icon: Languages },
+  { id: "schema", label: "Schema", icon: Database },
+  { id: "meta", label: "Meta & Social", icon: Tag },
+  { id: "voice", label: "Voice & AEO", icon: Mic },
+  { id: "ai", label: "AI / GEO / LLM", icon: Brain },
+  { id: "news", label: "News & Discover", icon: Newspaper },
+  { id: "technical", label: "Technical", icon: Monitor },
+  { id: "checklist", label: "Audit", icon: ListChecks },
+];
+
+function CodeBlock({ title, code, language = "html" }) {
+  const [copied, setCopied] = useState(false);
+  const handleCopy = useCallback(() => {
+    navigator.clipboard.writeText(code).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }, [code]);
+
+  return (
+    <div className="rounded-lg border border-gray-700/50 overflow-hidden mb-4 bg-gray-950/50">
+      <div className="flex items-center justify-between px-4 py-2 bg-gray-800/60 border-b border-gray-700/50">
+        <div className="flex items-center gap-2">
+          <Code2 size={14} className="text-teal-400" />
+          <span className="text-xs font-semibold text-gray-300 uppercase tracking-wider">{title}</span>
+          <span className="text-[10px] px-1.5 py-0.5 rounded bg-gray-700/60 text-gray-400 font-mono">{language}</span>
+        </div>
+        <button onClick={handleCopy} className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-teal-400 transition-colors">
+          {copied ? <Check size={13} className="text-green-400" /> : <Copy size={13} />}
+          {copied ? "Copied!" : "Copy"}
+        </button>
+      </div>
+      <pre className="p-4 text-xs font-mono text-gray-300 overflow-x-auto leading-relaxed max-h-[480px] overflow-y-auto">
+        <code>{code}</code>
+      </pre>
+    </div>
+  );
+}
+
+function Badge({ color = "teal", children }) {
+  const colors = {
+    teal: "bg-teal-400/10 text-teal-400 border-teal-400/20",
+    red: "bg-red-400/10 text-red-400 border-red-400/20",
+    amber: "bg-amber-400/10 text-amber-400 border-amber-400/20",
+    purple: "bg-purple-400/10 text-purple-400 border-purple-400/20",
+    blue: "bg-blue-400/10 text-blue-400 border-blue-400/20",
+    green: "bg-green-400/10 text-green-400 border-green-400/20",
+  };
+  return (
+    <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${colors[color]}`}>
+      {children}
+    </span>
+  );
+}
+
+function Section({ title, icon: Icon, badge, badgeColor, description, children }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <div className="mb-6 rounded-xl border border-gray-800/60 bg-gray-900/40 overflow-hidden">
+      <button onClick={() => setOpen(!open)} className="w-full flex items-center gap-3 p-4 text-left hover:bg-gray-800/30 transition-colors">
+        {open ? <ChevronDown size={16} className="text-gray-500" /> : <ChevronRight size={16} className="text-gray-500" />}
+        {Icon && <Icon size={18} className="text-teal-400" />}
+        <span className="font-semibold text-gray-100 flex-1">{title}</span>
+        {badge && <Badge color={badgeColor}>{badge}</Badge>}
+      </button>
+      {open && (
+        <div className="px-4 pb-4 border-t border-gray-800/40">
+          {description && <p className="text-sm text-gray-400 mt-3 mb-4 leading-relaxed">{description}</p>}
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CheckItem({ checked, label, priority }) {
+  return (
+    <div className="flex items-start gap-3 py-2 border-b border-gray-800/30 last:border-0">
+      <div className={`mt-0.5 w-5 h-5 rounded flex items-center justify-center flex-shrink-0 ${checked ? "bg-green-500/20 text-green-400" : "bg-gray-800 text-gray-600"}`}>
+        {checked ? <Check size={12} /> : <X size={12} />}
+      </div>
+      <span className={`text-sm flex-1 ${checked ? "text-gray-300" : "text-gray-400"}`}>{label}</span>
+      {priority && <Badge color={priority === "critical" ? "red" : priority === "high" ? "amber" : "blue"}>{priority}</Badge>}
+    </div>
+  );
+}
+
+function OverviewTab({ country }) {
+  const c = COUNTRIES[country];
+  const optimizations = [
+    { name: "Hreflang Tags", desc: "Multi-language URL alternates", icon: Globe, status: "required", impact: 98 },
+    { name: "Organization Schema", desc: "Brand entity recognition", icon: Shield, status: "required", impact: 95 },
+    { name: "WebSite + SearchAction", desc: "Sitelinks searchbox", icon: Search, status: "required", impact: 92 },
+    { name: "FAQ Schema", desc: "AEO + Voice + Rich Results", icon: Zap, status: "required", impact: 96 },
+    { name: "Speakable Schema", desc: "Voice assistant optimization", icon: Volume2, status: "high", impact: 88 },
+    { name: "NewsArticle Schema", desc: "Google News eligibility", icon: Newspaper, status: "high", impact: 90 },
+    { name: "GEO/AIO Entity Graph", desc: "AI citation optimization", icon: Brain, status: "high", impact: 94 },
+    { name: "Discover Meta Tags", desc: "Google Discover visibility", icon: Sparkles, status: "high", impact: 87 },
+    { name: "Multilingual XML Sitemap", desc: "Crawl efficiency", icon: FileText, status: "required", impact: 93 },
+    { name: "AI Crawler Access", desc: "robots.txt LLM bots", icon: Bot, status: "high", impact: 91 },
+    { name: "Voice Query Patterns", desc: "Conversational content", icon: Mic, status: "medium", impact: 85 },
+    { name: "E-E-A-T Signals", desc: "Trust & authority", icon: Star, status: "required", impact: 97 },
+  ];
+
+  return (
+    <div>
+      <div className="grid grid-cols-2 gap-3 mb-6">
+        {[
+          { label: "Active Locale", value: c.name, sub: c.flag, color: "teal" },
+          { label: "Hreflang", value: c.hreflang, sub: `locale: ${c.locale}`, color: "blue" },
+          { label: "Target Region", value: c.country, sub: `Currency: ${c.currency}`, color: "purple" },
+          { label: "Optimizations", value: "12", sub: "SEO layers", color: "amber" },
+        ].map((s, i) => (
+          <div key={i} className="rounded-lg border border-gray-800/60 bg-gray-900/30 p-3">
+            <div className="text-[10px] uppercase tracking-wider text-gray-500 mb-1">{s.label}</div>
+            <div className="text-lg font-bold text-gray-100">{s.value} <span className="text-base">{s.sub?.startsWith("🇺🇸") || s.sub?.startsWith("🇪🇸") || s.sub?.startsWith("🇧🇷") || s.sub?.startsWith("🇹🇷") ? s.sub : ""}</span></div>
+            {!s.sub?.startsWith("🇺🇸") && !s.sub?.startsWith("🇪🇸") && !s.sub?.startsWith("🇧🇷") && !s.sub?.startsWith("🇹🇷") && <div className="text-xs text-gray-500 mt-0.5">{s.sub}</div>}
+          </div>
+        ))}
+      </div>
+
+      <h3 className="text-sm font-bold text-gray-200 uppercase tracking-wider mb-3 flex items-center gap-2">
+        <Rocket size={14} className="text-teal-400" /> Optimization Stack
+      </h3>
+      <div className="space-y-2">
+        {optimizations.map((opt, i) => (
+          <div key={i} className="flex items-center gap-3 p-2.5 rounded-lg border border-gray-800/40 bg-gray-900/20 hover:bg-gray-800/30 transition-colors">
+            <opt.icon size={16} className="text-teal-400 flex-shrink-0" />
+            <div className="flex-1 min-w-0">
+              <div className="text-sm font-medium text-gray-200">{opt.name}</div>
+              <div className="text-xs text-gray-500">{opt.desc}</div>
+            </div>
+            <Badge color={opt.status === "required" ? "red" : opt.status === "high" ? "amber" : "blue"}>
+              {opt.status}
+            </Badge>
+            <div className="w-16 flex items-center gap-1.5">
+              <div className="flex-1 h-1.5 bg-gray-800 rounded-full overflow-hidden">
+                <div className="h-full bg-teal-400 rounded-full" style={{ width: `${opt.impact}%` }} />
+              </div>
+              <span className="text-[10px] text-gray-500 font-mono w-6 text-right">{opt.impact}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function LocalizationTab({ country }) {
+  const c = COUNTRIES[country];
+  return (
+    <div>
+      <Section title="Hreflang Implementation" icon={Globe} badge="Critical" badgeColor="red"
+        description="Hreflang tells search engines which language/region version to show. Missing or broken hreflang = duplicate content penalties, wrong pages ranking in wrong countries.">
+        <CodeBlock title="Hreflang Tags (add to every page <head>)" code={gen.hreflang()} />
+        <div className="bg-amber-500/5 border border-amber-500/20 rounded-lg p-3 mt-3">
+          <div className="flex items-start gap-2">
+            <AlertTriangle size={14} className="text-amber-400 mt-0.5 flex-shrink-0" />
+            <div className="text-xs text-amber-300/80 leading-relaxed">
+              <strong>Common Mistakes:</strong> Self-referencing hreflang missing, x-default not set, hreflang/canonical mismatch, non-reciprocal hreflang between pages, using wrong locale codes (pt vs pt-BR).
+            </div>
+          </div>
+        </div>
+      </Section>
+
+      <Section title={`HTML Configuration — ${c.flag} ${c.name}`} icon={FileText} badge="Required" badgeColor="red"
+        description="Proper HTML lang attributes and geo-meta tags for country-level targeting.">
+        <CodeBlock title={`HTML Head for ${c.name}`} code={gen.htmlLang(c)} />
+      </Section>
+
+      <Section title="URL Structure Strategy" icon={Layers} badge="Architecture" badgeColor="purple"
+        description="Subdirectory strategy (/en/, /es/, /br/, /tr/) is recommended for consolidating domain authority vs subdomains.">
+        <CodeBlock title="Recommended URL Architecture" language="text" code={`# Subdirectory Strategy (RECOMMENDED for SEO authority)
+https://${DOMAIN}/en/          → English (US)
+https://${DOMAIN}/es/          → Spanish (Spain)
+https://${DOMAIN}/br/          → Portuguese (Brazil)
+https://${DOMAIN}/tr/          → Turkish (Turkey)
+https://${DOMAIN}/             → Default (redirect or language selector)
+
+# URL Slug Localization (HIGHLY RECOMMENDED)
+https://${DOMAIN}/en/about-us/
+https://${DOMAIN}/es/sobre-nosotros/
+https://${DOMAIN}/br/sobre-nos/
+https://${DOMAIN}/tr/hakkimizda/
+
+# NEVER mix languages in URLs:
+❌ https://${DOMAIN}/es/about-us/     (English slug in Spanish path)
+✅ https://${DOMAIN}/es/sobre-nosotros/ (Localized slug)`} />
+      </Section>
+    </div>
+  );
+}
+
+function SchemaTab({ country }) {
+  const c = COUNTRIES[country];
+  return (
+    <div>
+      <Section title="Organization Schema" icon={Shield} badge="Foundation" badgeColor="red"
+        description="Establishes your brand entity in Google's Knowledge Graph. This is THE foundation for E-E-A-T and AI entity recognition.">
+        <CodeBlock title="Organization JSON-LD" code={`<script type="application/ld+json">\n${gen.orgSchema(c)}\n</script>`} language="json-ld" />
+      </Section>
+
+      <Section title="WebSite Schema + SearchAction" icon={Search} badge="Critical" badgeColor="red"
+        description="Enables Sitelinks Searchbox in SERPs. The SearchAction must match your actual search URL pattern per locale.">
+        <CodeBlock title={`WebSite Schema for ${c.name}`} code={`<script type="application/ld+json">\n${gen.websiteSchema(c)}\n</script>`} language="json-ld" />
+      </Section>
+
+      <Section title="WebPage Schema" icon={FileText} badge="Per Page" badgeColor="blue"
+        description="Every page needs a WebPage schema. Include dateModified for freshness signals.">
+        <CodeBlock title={`WebPage Schema for ${c.name}`} code={`<script type="application/ld+json">\n${gen.webpageSchema(c)}\n</script>`} language="json-ld" />
+      </Section>
+
+      <Section title="BreadcrumbList Schema" icon={ArrowRight} badge="Navigation" badgeColor="blue"
+        description="Rich breadcrumb results in SERPs. Breadcrumb names MUST be localized per language.">
+        <CodeBlock title={`Breadcrumbs for ${c.name}`} code={`<script type="application/ld+json">\n${gen.breadcrumbSchema(c)}\n</script>`} language="json-ld" />
+      </Section>
+
+      <Section title="FAQ Schema (AEO Power)" icon={Zap} badge="AEO + Voice" badgeColor="amber"
+        description="Targets Featured Snippets, People Also Ask, Voice Search answers, and AI-generated answers. THIS IS YOUR AEO ENGINE.">
+        <CodeBlock title={`FAQ Schema for ${c.name}`} code={`<script type="application/ld+json">\n${gen.faqSchema(c)}\n</script>`} language="json-ld" />
+      </Section>
+    </div>
+  );
+}
+
+function MetaTab({ country }) {
+  const c = COUNTRIES[country];
+  return (
+    <div>
+      <Section title="Complete Meta Tag Stack" icon={Tag} badge="All-in-One" badgeColor="teal"
+        description="Primary meta, Open Graph, Twitter Cards, Discover meta — all localized. Copy this entire block into each page's <head>.">
+        <CodeBlock title={`Full Meta Stack for ${c.name}`} code={gen.metaTags(c)} />
+      </Section>
+      <Section title="Critical Image Requirements" icon={Image} badge="Discover + News" badgeColor="amber"
+        description="Google Discover REQUIRES images 1200px+ wide. News needs 3 aspect ratios. All images must be WebP.">
+        <CodeBlock title="Image Specifications" language="text" code={`# Image Requirements Matrix
+┌─────────────────┬──────────────┬─────────────────┬──────────┐
+│ Surface          │ Min Width    │ Aspect Ratio    │ Format   │
+├─────────────────┼──────────────┼─────────────────┼──────────┤
+│ Google Discover  │ 1200px       │ 16:9            │ WebP     │
+│ Google News      │ 1200px       │ 16:9, 4:3, 1:1  │ WebP     │
+│ Open Graph       │ 1200px       │ 1200x630 (1.91) │ WebP/PNG │
+│ Twitter Card     │ 1200px       │ 1200x600 (2:1)  │ WebP/PNG │
+│ Schema Logo      │ 600px        │ Varies           │ PNG      │
+│ Favicon          │ 512px        │ 1:1              │ PNG      │
+└─────────────────┴──────────────┴─────────────────┴──────────┘
+
+# Per-Locale Image Strategy:
+- Create OG images with localized text overlay per language
+- og-en-1200x630.webp | og-es-1200x630.webp | etc.
+- Alt text MUST be translated per locale
+- Use srcset for responsive: 400w, 800w, 1200w, 1600w`} />
+      </Section>
+    </div>
+  );
+}
+
+function VoiceAEOTab({ country }) {
+  const c = COUNTRIES[country];
+  return (
+    <div>
+      <Section title="Speakable Schema" icon={Volume2} badge="Voice Search" badgeColor="purple"
+        description="Tells Google which parts of your page are suitable for text-to-speech playback. CRITICAL for Google Assistant and voice devices.">
+        <CodeBlock title={`Speakable Schema for ${c.name}`} code={`<script type="application/ld+json">\n${gen.speakableSchema(c)}\n</script>`} language="json-ld" />
+      </Section>
+
+      <Section title="Voice Search Content Strategy" icon={Mic} badge="Voice + AEO" badgeColor="amber"
+        description="Voice search queries are 3-5x longer than typed. Optimize for natural language patterns in each locale.">
+        <CodeBlock title={`Voice Optimization for ${c.name}`} code={gen.voiceOptimization(c)} />
+      </Section>
+
+      <Section title="AEO: Answer Engine Optimization" icon={Zap} badge="Featured Snippets" badgeColor="teal"
+        description="Position 0 targeting. Structure content to directly answer questions that AI assistants, Perplexity, ChatGPT, and Google SGE pull from.">
+        <CodeBlock title="AEO Content Template" language="html" code={`<!-- AEO Content Structure for ${c.name} -->
+
+<!-- PARAGRAPH SNIPPET (Target: 40-60 words) -->
+<div class="aeo-answer" data-question="${c.lang === "en" ? "What is [topic]?" : c.lang === "es" ? "¿Qué es [tema]?" : c.lang === "pt" ? "O que é [tópico]?" : "[konu] nedir?"}">
+  <p><strong>${c.lang === "en" ? "[Topic] is" : c.lang === "es" ? "[Tema] es" : c.lang === "pt" ? "[Tópico] é" : "[Konu]"}</strong> 
+  [Direct answer in first sentence. Follow with 2-3 supporting sentences. 
+  Keep under 300 characters for Position 0. End with a differentiator.]</p>
+</div>
+
+<!-- LIST SNIPPET (Target: 5-8 items) -->
+<div class="aeo-list">
+  <h2>${c.lang === "en" ? "How to [achieve goal] in [current year]" : c.lang === "es" ? "Cómo [lograr objetivo] en [año actual]" : c.lang === "pt" ? "Como [alcançar objetivo] em [ano atual]" : "[hedefe] nasıl ulaşılır [güncel yıl]"}</h2>
+  <ol>
+    <li><strong>${c.lang === "en" ? "Step 1:" : c.lang === "es" ? "Paso 1:" : c.lang === "pt" ? "Passo 1:" : "Adım 1:"}</strong> [Action + brief explanation]</li>
+    <li><strong>${c.lang === "en" ? "Step 2:" : c.lang === "es" ? "Paso 2:" : c.lang === "pt" ? "Passo 2:" : "Adım 2:"}</strong> [Action + brief explanation]</li>
+  </ol>
+</div>
+
+<!-- TABLE SNIPPET -->
+<table>
+  <caption>${c.lang === "en" ? "[Topic] Comparison" : c.lang === "es" ? "Comparación de [Tema]" : c.lang === "pt" ? "Comparação de [Tópico]" : "[Konu] Karşılaştırması"}</caption>
+  <thead><tr><th>${c.lang === "en" ? "Feature" : c.lang === "es" ? "Característica" : c.lang === "pt" ? "Recurso" : "Özellik"}</th><th>${c.lang === "en" ? "Option A" : c.lang === "es" ? "Opción A" : c.lang === "pt" ? "Opção A" : "Seçenek A"}</th><th>${c.lang === "en" ? "Option B" : c.lang === "es" ? "Opción B" : c.lang === "pt" ? "Opção B" : "Seçenek B"}</th></tr></thead>
+  <tbody><tr><td>...</td><td>...</td><td>...</td></tr></tbody>
+</table>
+
+<!-- "PEOPLE ALSO ASK" TARGETING -->
+<!-- Use these heading patterns to trigger PAA boxes: -->
+<!--
+  ${c.lang === "en" ? `"What is [X]?"
+  "How does [X] work?"
+  "Is [X] worth it?"
+  "What are the benefits of [X]?"
+  "[X] vs [Y]: which is better?"` 
+  : c.lang === "es" ? `"¿Qué es [X]?"
+  "¿Cómo funciona [X]?"
+  "¿Vale la pena [X]?"
+  "¿Cuáles son los beneficios de [X]?"` 
+  : c.lang === "pt" ? `"O que é [X]?"
+  "Como funciona [X]?"
+  "[X] vale a pena?"
+  "Quais são os benefícios de [X]?"` 
+  : `"[X] nedir?"
+  "[X] nasıl çalışır?"
+  "[X] buna değer mi?"
+  "[X]'in faydaları nelerdir?"`}
+-->`} />
+      </Section>
+    </div>
+  );
+}
+
+function AIGEOTab({ country }) {
+  const c = COUNTRIES[country];
+  return (
+    <div>
+      <Section title="GEO / AIO / LLM Content Architecture" icon={Brain} badge="Next-Gen SEO" badgeColor="purple"
+        description="Structure your content so AI models (GPT, Claude, Perplexity, Gemini, Grok) can extract, understand, and CITE your brand. This is the future of search.">
+        <CodeBlock title={`AI-Optimized Content Structure for ${c.name}`} code={gen.geoAioContent(c)} />
+      </Section>
+
+      <Section title="AI Crawler Access (robots.txt)" icon={Bot} badge="Required" badgeColor="red"
+        description="AI crawlers need explicit permission to index your content. If you block them, you're invisible to AI search.">
+        <CodeBlock title="AI Crawler Rules" language="text" code={`# Add to robots.txt - AI Crawler Access
+
+# OpenAI
+User-agent: GPTBot
+Allow: /
+User-agent: ChatGPT-User
+Allow: /
+
+# Google AI
+User-agent: Google-Extended
+Allow: /
+
+# Anthropic (Claude)
+User-agent: ClaudeBot
+Allow: /
+
+# Perplexity
+User-agent: PerplexityBot
+Allow: /
+
+# Apple AI
+User-agent: Applebot-Extended
+Allow: /
+
+# ByteDance
+User-agent: Bytespider
+Allow: /
+
+# Common Crawl (trains many models)
+User-agent: CCBot
+Allow: /
+
+# Block sensitive paths from AI
+User-agent: GPTBot
+Disallow: /private/
+Disallow: /admin/
+Disallow: /api/`} />
+      </Section>
+
+      <Section title="Entity Optimization Strategy" icon={Cpu} badge="Knowledge Graph" badgeColor="teal"
+        description="AI models understand entities, not just keywords. Build your entity graph to become the canonical source AI models reference.">
+        <CodeBlock title="Entity Building Checklist" language="text" code={`# GEO / AIO Entity Strategy for ${c.name}
+
+1. ENTITY DEFINITION
+   → Define your brand as an entity with:
+     - Clear name + description
+     - Category/type classification  
+     - sameAs links (Wikipedia, Wikidata, Crunchbase, LinkedIn)
+     - knowsAbout topics
+     - Official website URL
+
+2. TOPICAL AUTHORITY MAP
+   → Create content clusters around 3-5 core topics:
+     Topic A → 10+ supporting articles → Internal links
+     Topic B → 10+ supporting articles → Internal links
+     Topic C → 10+ supporting articles → Internal links
+   → Each cluster builds your authority in that topic
+
+3. CITATION-WORTHY CONTENT
+   → AI models cite content that is:
+     - Factual & data-backed (use statistics)
+     - First-party research / original data
+     - Clearly attributed (author + credentials)
+     - Structured with clear headings
+     - Updated regularly (dateModified signal)
+
+4. CROSS-LOCALE ENTITY CONSISTENCY
+   → Same entity schema across all ${Object.keys(COUNTRIES).length} locales
+   → Localized descriptions, SAME entity @id
+   → Consistent sameAs links across languages
+   → Wikipedia links in each language if available
+
+5. LLMS.TXT (Emerging Standard)
+   → Create /llms.txt file with:
+     - Brand overview
+     - Key facts
+     - Product descriptions
+     - Contact info
+     - Citation preferences`} />
+      </Section>
+    </div>
+  );
+}
+
+function NewsDiscoverTab({ country }) {
+  const c = COUNTRIES[country];
+  return (
+    <div>
+      <Section title="NewsArticle Schema" icon={Newspaper} badge="Google News" badgeColor="red"
+        description="Required for Google News indexing. Include 3 image sizes, proper author markup, and isAccessibleForFree flag.">
+        <CodeBlock title={`NewsArticle Schema for ${c.name}`} code={`<script type="application/ld+json">\n${gen.newsSchema(c)}\n</script>`} language="json-ld" />
+      </Section>
+
+      <Section title="Google Discover Optimization" icon={Sparkles} badge="High Traffic" badgeColor="amber"
+        description="Google Discover can drive massive organic traffic. Requirements: 1200px+ images, max-image-preview:large, fresh E-E-A-T content.">
+        <CodeBlock title="Discover Meta & Requirements" code={gen.discoverMeta()} />
+      </Section>
+
+      <Section title="News Sitemap" icon={FileText} badge="Indexing" badgeColor="blue"
+        description="Separate news sitemap with publication dates and keywords for faster Google News indexing.">
+        <CodeBlock title="News Sitemap Structure" language="xml" code={`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
+  
+  <url>
+    <loc>https://${DOMAIN}/${c.code}/news/article-slug/</loc>
+    <news:news>
+      <news:publication>
+        <news:name>Your Brand Name</news:name>
+        <news:language>${c.lang}</news:language>
+      </news:publication>
+      <news:publication_date>2025-02-03T08:00:00+00:00</news:publication_date>
+      <news:title>${c.lang === "en" ? "Article Headline" : c.lang === "es" ? "Titular del Artículo" : c.lang === "pt" ? "Título do Artigo" : "Makale Başlığı"}</news:title>
+      <news:keywords>keyword1, keyword2, keyword3</news:keywords>
+    </news:news>
+  </url>
+  
+  <!-- Include articles from last 48 hours -->
+  <!-- Maximum 1000 URLs per news sitemap -->
+  <!-- Submit via Google Search Console -->
+</urlset>`} />
+      </Section>
+    </div>
+  );
+}
+
+function TechnicalTab({ country }) {
+  return (
+    <div>
+      <Section title="Multilingual XML Sitemap" icon={FileText} badge="Crawling" badgeColor="red"
+        description="Every page must list all hreflang alternates. Include image, news, and video sitemaps separately.">
+        <CodeBlock title="Master Sitemap with Hreflang" language="xml" code={gen.sitemap()} />
+      </Section>
+
+      <Section title="robots.txt (Full Configuration)" icon={Shield} badge="Access Control" badgeColor="red"
+        description="Controls crawler access. MUST allow AI bots for GEO/AIO visibility.">
+        <CodeBlock title="Production robots.txt" language="text" code={gen.robotsTxt()} />
+      </Section>
+
+      <Section title="Performance & Core Web Vitals" icon={Zap} badge="Ranking Factor" badgeColor="amber"
+        description="Core Web Vitals are a direct ranking factor. Optimize LCP, INP, and CLS for each locale.">
+        <CodeBlock title="Performance Optimization" language="html" code={`<!-- Critical Performance Optimizations -->
+
+<!-- 1. Preconnect to critical origins -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://cdn.yourdomain.com" crossorigin />
+<link rel="dns-prefetch" href="https://www.googletagmanager.com" />
+
+<!-- 2. Preload critical resources -->
+<link rel="preload" as="image" href="/images/hero-1200.webp" 
+      imagesrcset="/images/hero-400.webp 400w, 
+                   /images/hero-800.webp 800w, 
+                   /images/hero-1200.webp 1200w"
+      imagesizes="100vw" />
+<link rel="preload" as="font" href="/fonts/main.woff2" 
+      type="font/woff2" crossorigin />
+
+<!-- 3. Lazy load below-fold images -->
+<img src="/images/section.webp" loading="lazy" decoding="async"
+     width="800" height="450" alt="Localized alt text" />
+
+<!-- 4. Resource hints for next navigation -->
+<link rel="prefetch" href="/en/popular-page/" />
+
+<!-- 5. Critical CSS inline -->
+<style>
+  /* Inline critical CSS for above-the-fold content */
+  /* Reduces render-blocking resources */
+</style>
+
+<!-- 6. Defer non-critical JS -->
+<script src="/js/analytics.js" defer></script>
+<script src="/js/interactions.js" defer></script>
+
+<!-- Core Web Vitals Targets:
+  LCP  (Largest Contentful Paint): < 2.5s
+  INP  (Interaction to Next Paint): < 200ms  
+  CLS  (Cumulative Layout Shift):   < 0.1
+-->`} />
+      </Section>
+    </div>
+  );
+}
+
+function ChecklistTab({ country }) {
+  const c = COUNTRIES[country];
+  return (
+    <div>
+      {[
+        {
+          title: "Localization & Hreflang", icon: Globe, items: [
+            { label: "Hreflang tags on every page with all locale alternates", priority: "critical" },
+            { label: "x-default hreflang pointing to language selector or primary locale", priority: "critical" },
+            { label: "Canonical URLs set correctly per locale (no cross-locale canonicals)", priority: "critical" },
+            { label: "HTML lang attribute matches page content language", priority: "critical" },
+            { label: "URL slugs translated/localized per language", priority: "high" },
+            { label: "Geo meta tags (geo.region, geo.placename) per locale", priority: "high" },
+            { label: "Subdirectory structure (/en/, /es/, /br/, /tr/) implemented", priority: "critical" },
+            { label: "Content 100% human-translated (not machine-translated)", priority: "critical" },
+          ]
+        },
+        {
+          title: "Schema & Structured Data", icon: Database, items: [
+            { label: "Organization schema with logo, sameAs, contactPoint", priority: "critical" },
+            { label: "WebSite schema with localized SearchAction per locale", priority: "critical" },
+            { label: "WebPage schema on every page with dateModified", priority: "high" },
+            { label: "BreadcrumbList schema with localized names", priority: "high" },
+            { label: "FAQ schema on relevant pages (AEO targeting)", priority: "critical" },
+            { label: "Speakable schema on key content pages", priority: "high" },
+            { label: "NewsArticle schema on news/blog content", priority: "high" },
+            { label: "JSON-LD validation passing (Google Rich Results Test)", priority: "critical" },
+          ]
+        },
+        {
+          title: "Meta Tags & Social", icon: Tag, items: [
+            { label: "Unique, localized title tags (50-60 chars) per page per locale", priority: "critical" },
+            { label: "Unique, localized meta descriptions (150-160 chars)", priority: "critical" },
+            { label: "Open Graph tags with locale-specific images and text", priority: "high" },
+            { label: "Twitter Card tags configured", priority: "high" },
+            { label: "og:locale and og:locale:alternate set", priority: "high" },
+            { label: "max-image-preview:large in robots meta", priority: "critical" },
+            { label: "Article published/modified time meta tags", priority: "high" },
+          ]
+        },
+        {
+          title: "Voice Search & AEO", icon: Mic, items: [
+            { label: "FAQ content targeting natural voice query patterns", priority: "high" },
+            { label: "Answers front-loaded (key info in first 29 words)", priority: "high" },
+            { label: "Conversational tone in FAQ and answer content", priority: "high" },
+            { label: "Speakable CSS selectors targeting readable content", priority: "high" },
+            { label: "Local Business schema for voice local search", priority: "high" },
+            { label: "Long-tail conversational keywords in each language", priority: "high" },
+          ]
+        },
+        {
+          title: "AI / GEO / LLM Optimization", icon: Brain, items: [
+            { label: "Entity-first paragraphs on key pages", priority: "critical" },
+            { label: "Structured facts (definition lists, tables, stats)", priority: "high" },
+            { label: "Citation-worthy original data and statistics", priority: "critical" },
+            { label: "robots.txt allows GPTBot, ClaudeBot, PerplexityBot", priority: "critical" },
+            { label: "Knowledge Graph entity connections (sameAs, about, mentions)", priority: "high" },
+            { label: "Topical authority clusters built (3-5 core topics)", priority: "critical" },
+            { label: "llms.txt file created with brand information", priority: "high" },
+            { label: "Content structured with clear semantic HTML5", priority: "high" },
+          ]
+        },
+        {
+          title: "Google News & Discover", icon: Newspaper, items: [
+            { label: "NewsArticle schema with 3 image aspect ratios", priority: "critical" },
+            { label: "News sitemap submitted to Google Search Console", priority: "critical" },
+            { label: "Images 1200px+ wide for Discover eligibility", priority: "critical" },
+            { label: "Compelling, non-clickbait headlines", priority: "high" },
+            { label: "E-E-A-T signals (author bios, credentials, citations)", priority: "critical" },
+            { label: "Content freshness signals (dateModified updated)", priority: "high" },
+            { label: "Google News Publisher Center registration", priority: "critical" },
+          ]
+        },
+        {
+          title: "Technical SEO", icon: Monitor, items: [
+            { label: "Multilingual XML sitemap with hreflang alternates", priority: "critical" },
+            { label: "robots.txt properly configured with all sitemaps listed", priority: "critical" },
+            { label: "Core Web Vitals passing (LCP <2.5s, INP <200ms, CLS <0.1)", priority: "critical" },
+            { label: "HTTPS everywhere with proper redirects", priority: "critical" },
+            { label: "Mobile-first responsive design", priority: "critical" },
+            { label: "Image optimization (WebP, lazy loading, srcset)", priority: "high" },
+            { label: "JavaScript rendered content accessible to crawlers (SSR/SSG)", priority: "critical" },
+            { label: "No mixed content or broken links", priority: "high" },
+            { label: "Google Search Console verified for all locales", priority: "critical" },
+            { label: "Bing Webmaster Tools configured", priority: "high" },
+          ]
+        },
+      ].map((group, gi) => (
+        <Section key={gi} title={group.title} icon={group.icon} badge={`${group.items.length} items`} badgeColor="blue">
+          {group.items.map((item, ii) => (
+            <CheckItem key={ii} label={item.label} priority={item.priority} checked={false} />
+          ))}
+        </Section>
+      ))}
+    </div>
+  );
+}
+
+export default function SEOCommandCenter() {
+  const [country, setCountry] = useState("en");
+  const [activeTab, setActiveTab] = useState("overview");
+
+  const renderTab = () => {
+    switch (activeTab) {
+      case "overview": return <OverviewTab country={country} />;
+      case "localization": return <LocalizationTab country={country} />;
+      case "schema": return <SchemaTab country={country} />;
+      case "meta": return <MetaTab country={country} />;
+      case "voice": return <VoiceAEOTab country={country} />;
+      case "ai": return <AIGEOTab country={country} />;
+      case "news": return <NewsDiscoverTab country={country} />;
+      case "technical": return <TechnicalTab country={country} />;
+      case "checklist": return <ChecklistTab country={country} />;
+      default: return <OverviewTab country={country} />;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-950 text-gray-100" style={{ fontFamily: "'IBM Plex Sans', 'SF Pro', system-ui, sans-serif" }}>
+      {/* Header */}
+      <div className="sticky top-0 z-50 bg-gray-950/95 backdrop-blur-md border-b border-gray-800/60">
+        <div className="max-w-6xl mx-auto px-4">
+          <div className="flex items-center justify-between h-14">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-teal-400 to-cyan-500 flex items-center justify-center">
+                <Rocket size={16} className="text-gray-950" />
+              </div>
+              <div>
+                <h1 className="text-sm font-bold tracking-tight">SEO Command Center</h1>
+                <p className="text-[10px] text-gray-500 uppercase tracking-widest">SEO · AEO · GEO · AIO · LLM · Voice</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {Object.values(COUNTRIES).map((c) => (
+                <button
+                  key={c.code}
+                  onClick={() => setCountry(c.code)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                    country === c.code
+                      ? "bg-teal-400/15 text-teal-400 border border-teal-400/30"
+                      : "text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 border border-transparent"
+                  }`}
+                >
+                  <span className="text-base">{c.flag}</span>
+                  <span className="hidden sm:inline">{c.code.toUpperCase()}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Tabs */}
+          <div className="flex gap-0.5 overflow-x-auto pb-0 -mb-px scrollbar-none">
+            {TABS.map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-1.5 px-3 py-2.5 text-xs font-medium whitespace-nowrap border-b-2 transition-all ${
+                  activeTab === tab.id
+                    ? "border-teal-400 text-teal-400"
+                    : "border-transparent text-gray-500 hover:text-gray-300 hover:border-gray-700"
+                }`}
+              >
+                <tab.icon size={13} />
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="max-w-6xl mx-auto px-4 py-6">
+        <div className="mb-4 flex items-center gap-2">
+          <Info size={14} className="text-gray-500" />
+          <span className="text-xs text-gray-500">
+            Generating code for <strong className="text-teal-400">{COUNTRIES[country].flag} {COUNTRIES[country].name}</strong> — switch locale above to see country-specific output
+          </span>
+        </div>
+        {renderTab()}
+      </div>
+
+      {/* Footer */}
+      <div className="border-t border-gray-800/40 mt-8">
+        <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+          <span className="text-[10px] text-gray-600 uppercase tracking-widest">
+            Multi-locale SEO · {Object.keys(COUNTRIES).length} Countries · {TABS.length} Optimization Layers
+          </span>
+          <span className="text-[10px] text-gray-600">
+            Replace "yourdomain.com" with your actual domain
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
